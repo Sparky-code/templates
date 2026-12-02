@@ -113,6 +113,15 @@ schedule:
   help: Where the job runs on a schedule
   choices:
     launchd on this Mac: launchd
-    GitHub Actions (state on a git branch; small, public state only): actions
+    GitHub Actions (runs while the Mac is off): actions
   default: launchd
   when: "{{ shape in ['ts-cli', 'python-cli'] and is_job }}"
+
+state_backend:
+  type: str
+  help: Where a GitHub Actions job keeps its SQLite state between runs
+  choices:
+    A git branch in the repo (small state that may be public): git-branch
+    Cloudflare R2 (private or large state; needs an R2 bucket): r2
+  default: git-branch
+  when: "{{ shape in ['ts-cli', 'python-cli'] and is_job and schedule == 'actions' }}"

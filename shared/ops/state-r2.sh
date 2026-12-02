@@ -2,7 +2,7 @@
 # Keep a job's SQLite state in Cloudflare R2 (or any S3-compatible store), for
 # scheduled runs on GitHub Actions (each run starts on a fresh machine). For
 # state that is private or too big for a git branch.
-#   ops/state.sh restore <db> [key]   download and decompress <db>; start empty on the first run
+#   ops/state.sh restore <db> [key]   download and decompress <db>; warn and start empty if missing
 #   ops/state.sh save <db> [key]      check <db>, keep the current object as backup/<key>, upload
 # The database is stored zstd-compressed. key defaults to $R2_STATE_KEY, else state.db.zst.
 # Env: R2_ENDPOINT (https://<account-id>.r2.cloudflarestorage.com, no bucket), R2_BUCKET,
@@ -14,6 +14,9 @@ set -euo pipefail
 cmd="${1:-}"
 db="${2:-}"
 key="${3:-${R2_STATE_KEY:-state.db.zst}}"
+if [[ -n "${3:-}" ]]; then key_from="the key argument"
+elif [[ -n "${R2_STATE_KEY:-}" ]]; then key_from="R2_STATE_KEY"
+else key_from="the default (R2_STATE_KEY is not set)"; fi
 if [[ -z "$cmd" || -z "$db" ]]; then
   echo "usage: $0 restore|save <db> [key]" >&2
   exit 2
@@ -40,7 +43,11 @@ case "$cmd" in
         echo "r2://$R2_BUCKET/$key not found, and STATE_REQUIRE_EXISTING=1" >&2
         exit 1
       fi
-      echo "no r2://$R2_BUCKET/$key yet; starting with an empty database"
+      # Expected on a job's first run; otherwise usually a wrong key or bucket, so say so loudly.
+      {
+        echo "warning: no r2://$R2_BUCKET/$key (key from $key_from); starting with an empty database."
+        echo "If this job already has state, check R2_STATE_KEY and R2_BUCKET before saving."
+      } >&2
       exit 0
     fi
     if [[ "$code" != 200 ]]; then

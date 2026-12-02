@@ -150,7 +150,8 @@ def test_r2_round_trip_keeps_a_backup(r2) -> None:
     stub, env, cwd = r2
     db = cwd / "data/app.db"
     first = r2_state(env, cwd, "restore", "data/app.db")
-    assert first.returncode == 0 and "starting with an empty database" in first.stdout
+    assert first.returncode == 0 and "starting with an empty database" in first.stderr
+    assert "key from the default (R2_STATE_KEY is not set)" in first.stderr
     assert not db.exists()
 
     make_db(db, "a")
@@ -172,6 +173,13 @@ def test_r2_key_comes_from_the_environment(r2) -> None:
     make_db(cwd / "app.db", "a")
     r2_state(dict(env, R2_STATE_KEY="my-job.db.zst"), cwd, "save", "app.db")
     assert "/bucket/my-job.db.zst" in stub.objects
+
+
+def test_r2_missing_object_warns_with_the_key_source(r2) -> None:
+    _, env, cwd = r2
+    result = r2_state(dict(env, R2_STATE_KEY="typo.db.zst"), cwd, "restore", "app.db")
+    assert result.returncode == 0 and "warning: no r2://bucket/typo.db.zst" in result.stderr
+    assert "key from R2_STATE_KEY" in result.stderr and "check R2_STATE_KEY" in result.stderr
 
 
 def test_r2_require_existing_refuses_to_start_empty(r2) -> None:

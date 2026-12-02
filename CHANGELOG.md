@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- R2 `ops/state.sh restore`: when the object is missing, it now warns on stderr, naming the key and where it came from (argument, `R2_STATE_KEY`, or the default), instead of a quiet note on stdout. A missing or wrong `R2_STATE_KEY` in a local `.env` used to look like a normal first run.
+
 ## [0.2.0] - 2026-12-02
 
 ### Added

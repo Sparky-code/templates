@@ -12,7 +12,7 @@ Copier templates for every project shape. See README.md for what each shape cont
 
 - `copier.yml` questions; `_subdirectory` picks `baseline/` or the shape directory
 - `baseline/` files every project gets; `ts-library/`, `ts-cli/`, `python-cli/`, `python-service/`, `react-web/` shape code
-- `shared/` files several templates include with `{% include 'shared/...' %}` (tokens, biome.json, Claude wrapper, launchd)
+- `shared/` files several templates include with `{% include 'shared/...' %}` (tokens, biome.json, Claude wrapper, launchd, Actions workflow and state scripts)
 - `tests/` pytest for the templates themselves
 
 ## Rules

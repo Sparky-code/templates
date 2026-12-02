@@ -1,9 +1,18 @@
 # Scheduled run of {{ project_name }} on GitHub Actions (from Sparky-code/templates).
+{%- if state_backend == 'r2' %}
+# The SQLite state lives in Cloudflare R2 (ops/state.sh), zstd-compressed, with
+# the previous version kept as backup/<key>: restored before the run, saved
+# after it, even when the run fails, so successful work is never repeated (but
+# never after a failed restore).
+# Settings: secrets R2_ENDPOINT, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY and the
+# variable R2_BUCKET; add the job's own secrets and variables and map them in `env` below.
+{%- else %}
 # The SQLite state lives on the `state` branch (ops/state.sh): restored before
 # the run, saved after it, even when the run fails, so successful work is
 # never repeated (but never after a failed restore). Only for small state
 # that may be public: anyone who can read the repo can read the branch.
 # Settings: add secrets and variables in the repo settings and map them in `env` below.
+{%- endif %}
 name: Scheduled run
 
 on:
@@ -21,7 +30,11 @@ on:
         default: 20
 
 permissions:
+{%- if state_backend == 'r2' %}
+  contents: read
+{%- else %}
   contents: write # push the state branch
+{%- endif %}
 
 concurrency:
   group: scheduled-run # one run at a time; never cancel one mid-run
@@ -39,6 +52,13 @@ jobs:
       DATABASE_URL: file:./data/{{ project_name }}.db
 {%- endif %}
       NTFY_URL: {% raw %}${{ secrets.NTFY_URL }}{% endraw %}
+{%- if state_backend == 'r2' %}
+      R2_ENDPOINT: {% raw %}${{ secrets.R2_ENDPOINT }}{% endraw %}
+      R2_ACCESS_KEY_ID: {% raw %}${{ secrets.R2_ACCESS_KEY_ID }}{% endraw %}
+      R2_SECRET_ACCESS_KEY: {% raw %}${{ secrets.R2_SECRET_ACCESS_KEY }}{% endraw %}
+      R2_BUCKET: {% raw %}${{ vars.R2_BUCKET }}{% endraw %}
+      R2_STATE_KEY: {{ project_name }}.db.zst
+{%- endif %}
       # Add the job's own settings here, e.g.
       # API_TOKEN: {% raw %}${{ secrets.API_TOKEN }}{% endraw %}
     steps:

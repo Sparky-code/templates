@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Added
+
+- `state_backend` question for GitHub Actions jobs: `git-branch` (default, unchanged) or `r2`, which keeps the SQLite state zstd-compressed in Cloudflare R2 (`shared/ops/state-r2.sh`, rendered as `ops/state.sh`). It's for state that is private or too big for a git branch. Restore starts empty only when the object is missing (404) and fails on any other error. `STATE_REQUIRE_EXISTING=1` makes a missing object an error too. Save refuses a database that fails `PRAGMA quick_check` and keeps the previous version as `backup/<key>`. It uses curl's SigV4 support, so no AWS CLI is needed.
+- With `r2`, the workflow gets the `R2_*` secrets and variable and only `contents: read`; `.env.example`, README and CLAUDE.md describe the R2 setup.
+
+### Changed
+
+- The `schedule` choice for Actions is now labelled "runs while the Mac is off"; the state trade-off moved to `state_backend`.
+
 ## [0.1.0] - 2026-11-24
 
 ### Added

@@ -103,6 +103,29 @@ def test_actions_schedule_replaces_launchd(render, shape: str) -> None:
     assert not (launchd / ".github/workflows/scheduled.yml").exists()
 
 
+@pytest.mark.parametrize("shape", ["ts-cli", "python-cli"])
+def test_actions_schedule_with_r2_state(render, shape: str) -> None:
+    project = render(shape, name="big-job", schedule="actions", state_backend="r2")
+    assert (project / "ops/state.sh").stat().st_mode & 0o111
+    assert (project / "ops/state.sh").read_text() == (ROOT / "shared/ops/state-r2.sh").read_text()
+    workflow = yaml.safe_load((project / ".github/workflows/scheduled.yml").read_text())
+    assert workflow["permissions"] == {"contents": "read"}  # no state branch to push
+    env = workflow["jobs"]["run"]["env"]
+    for name in ("R2_ENDPOINT", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY"):
+        assert env[name] == "${{ secrets." + name + " }}"
+    assert env["R2_BUCKET"] == "${{ vars.R2_BUCKET }}"
+    assert env["R2_STATE_KEY"] == "big-job.db.zst"
+    assert "state branch" not in (project / "CLAUDE.md").read_text()
+    assert "R2" in (project / "CLAUDE.md").read_text()
+    readme = (project / "README.md").read_text()
+    assert "R2" in readme and "state commits count as activity" not in readme
+    assert "R2_ENDPOINT=" in (project / ".env.example").read_text()
+    # the git-branch backend stays the default
+    branch = render(shape, name="small-job", schedule="actions")
+    assert "R2_ENDPOINT" not in (branch / ".github/workflows/scheduled.yml").read_text()
+    assert "R2_ENDPOINT" not in (branch / ".env.example").read_text()
+
+
 def test_ui_shapes_get_the_design_tokens(render) -> None:
     shared = (ROOT / "shared/tokens.css").read_text()
     assert (render("react-web", name="w").joinpath("src/styles/tokens.css")).read_text() == shared
@@ -125,6 +148,7 @@ def test_shellcheck_clean() -> None:
         ROOT / "baseline/.lefthook/commit-msg/check-message.sh",
         ROOT / "shared/fake-claude.sh",
         ROOT / "shared/ops/state.sh",
+        ROOT / "shared/ops/state-r2.sh",
     ]
     subprocess.run(["shellcheck", *map(str, scripts)], check=True)
 

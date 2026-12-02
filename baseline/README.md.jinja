@@ -87,14 +87,31 @@ Describe how to run it.
 ### Schedule
 {% if schedule == 'actions' %}
 `.github/workflows/scheduled.yml` runs the job daily on GitHub Actions (edit
-the cron line to change the time). Each run restores the SQLite database from
+the cron line to change the time).
+{%- if state_backend == 'r2' %} Each run restores the SQLite database from a
+Cloudflare R2 bucket and saves it back afterwards (`ops/state.sh`),
+zstd-compressed, keeping the previous version as `backup/<key>`. Set the
+secrets `R2_ENDPOINT` (`https://<account-id>.r2.cloudflarestorage.com`, without
+the bucket), `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` (an R2 API token
+with Object Read & Write on the bucket) and the variable `R2_BUCKET`. The same
+script works locally with those values in `.env`, e.g. to pull the latest state:
+`set -a; . ./.env; set +a; ops/state.sh restore data/{{ project_name }}.db`.
+{%- else %} Each run restores the SQLite database from
 the `state` branch and saves it back afterwards (`ops/state.sh`), so the state
-is as public as the repo. Run it by hand from the Actions tab (Run workflow);
+is as public as the repo.
+{%- endif %}
+Run it by hand from the Actions tab (Run workflow);
 manual runs are dry runs unless you untick the box. Put settings in the repo's
 Actions secrets and variables and map them in the workflow's `env`. GitHub
 emails you when a run fails, and so does ntfy if the `NTFY_URL` secret is set.
+{%- if state_backend == 'r2' %}
+GitHub pauses schedules in public repos after 60 days without activity (private
+repos aren't paused); with R2 state, runs make no commits, so a public repo
+needs some other activity.
+{%- else %}
 GitHub pauses schedules in public repos after 60 days without activity; the
 state commits count as activity.
+{%- endif %}
 {%- else %}
 `ops/launchd/install.sh` installs a launchd agent that runs the job daily
 (edit the plist to change the time). Logs go to `~/Library/Logs/{{ project_name }}/`.

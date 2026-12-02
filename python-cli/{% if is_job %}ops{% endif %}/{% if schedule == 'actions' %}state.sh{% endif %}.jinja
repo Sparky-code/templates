@@ -1,1 +1,1 @@
-{% include 'shared/ops/state.sh' %}
+{% if state_backend == 'r2' %}{% include 'shared/ops/state-r2.sh' %}{% else %}{% include 'shared/ops/state.sh' %}{% endif %}

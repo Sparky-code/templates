@@ -52,6 +52,7 @@ jobs:
       DATABASE_URL: file:./data/{{ project_name }}.db
 {%- endif %}
       NTFY_URL: {% raw %}${{ secrets.NTFY_URL }}{% endraw %}
+      NTFY_DEADMAN_AFTER: "26h" # alert when no run has happened for this long (needs NTFY_URL); keep it above the cron interval
 {%- if state_backend == 'r2' %}
       R2_ENDPOINT: {% raw %}${{ secrets.R2_ENDPOINT }}{% endraw %}
       R2_ACCESS_KEY_ID: {% raw %}${{ secrets.R2_ACCESS_KEY_ID }}{% endraw %}

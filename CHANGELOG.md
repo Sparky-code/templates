@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- Dead man's switch in the job runner (python-cli, ts-cli): every run, failed or not, schedules an ntfy alert `NTFY_DEADMAN_AFTER` ahead under a fixed sequence id, replacing the previous run's. When the schedule stops firing, the last alert is delivered. Off unless `NTFY_URL` and `NTFY_DEADMAN_AFTER` are set; the Actions workflow sets `26h`, `.env.example` sets `26h` for launchd jobs. Needs ntfy server 2.16 or later.
+- README: an Actions setup is done only when a run started by the schedule has appeared, with the `gh api` check and the disable/enable fix for a schedule GitHub never registered.
+
 ### Changed
 
 - R2 `ops/state.sh restore`: when the object is missing, it now warns on stderr, naming the key and where it came from (argument, `R2_STATE_KEY`, or the default), instead of a quiet note on stdout. A missing or wrong `R2_STATE_KEY` in a local `.env` used to look like a normal first run.

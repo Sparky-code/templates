@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { Command, InvalidArgumentError } from 'commander';
 import { openDb } from './db.ts';
-import { ntfyNotifier, runJob } from './job.ts';
+import { ntfyHeartbeat, ntfyNotifier, runJob } from './job.ts';
 
 const DESCRIPTION = '{{ (description or "Describe what this tool does.") | replace("\\", "\\\\") | replace("'", "\\'") }}';
 
@@ -38,6 +38,7 @@ program
           dryRun: opts.dryRun,
           max: opts.max,
           notify: ntfyNotifier(),
+          heartbeat: ntfyHeartbeat('{{ project_name }}-run'),
         },
       );
     } finally {

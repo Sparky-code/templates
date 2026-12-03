@@ -2,13 +2,21 @@ from __future__ import annotations
 
 import os
 import sqlite3
+from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
 import pytest
 
 from {{ package_name }} import db
-from {{ package_name }}.job import JobContext, LockedError, ntfy_notifier, run_job, run_lock
+from {{ package_name }}.job import (
+    JobContext,
+    LockedError,
+    ntfy_heartbeat,
+    ntfy_notifier,
+    run_job,
+    run_lock,
+)
 
 
 @pytest.fixture
@@ -80,3 +88,72 @@ def test_ntfy_notifier_is_off_without_a_url_and_posts_with_one() -> None:
     assert notify is not None
     notify("boom")
     assert seen[0].content == b"boom"
+
+
+@pytest.mark.parametrize("fails", [False, True])
+def test_heartbeat_follows_every_run(conn: sqlite3.Connection, tmp_path: Path, fails: bool) -> None:
+    beats: list[None] = []
+
+    def work(ctx: JobContext) -> str:
+        if fails:
+            raise RuntimeError("upstream down")
+        return "done"
+
+    run_job(
+        "demo",
+        work,
+        conn=conn,
+        lock_path=tmp_path / "l",
+        dry_run=False,
+        max_items=1,
+        heartbeat=lambda: beats.append(None),
+        log=lambda _: None,
+    )
+    assert len(beats) == 1
+
+
+def test_heartbeat_failure_does_not_fail_the_run(conn: sqlite3.Connection, tmp_path: Path) -> None:
+    def broken() -> None:
+        raise httpx.ConnectError("ntfy down")
+
+    logged: list[str] = []
+    ok = run_job(
+        "demo",
+        lambda ctx: "done",
+        conn=conn,
+        lock_path=tmp_path / "l",
+        dry_run=False,
+        max_items=1,
+        heartbeat=broken,
+        log=logged.append,
+    )
+    assert ok
+    assert logged == ["dead man's switch could not be re-armed"]
+
+
+def test_ntfy_heartbeat_schedules_an_alert_under_a_fixed_sequence_id() -> None:
+    assert ntfy_heartbeat("demo-run", after="", url="https://ntfy.example/t") is None
+    assert ntfy_heartbeat("demo-run", after="26h", url="") is None
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200)
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    arm = ntfy_heartbeat(
+        "demo run",
+        after="26h",
+        url="https://ntfy.example/t/",
+        client=client,
+        now=lambda: datetime(2026, 1, 2, 3, 4, tzinfo=UTC),
+    )
+    assert arm is not None
+    arm()
+    arm()
+    assert [str(r.url) for r in seen] == ["https://ntfy.example/t/demo-run"] * 2
+    assert seen[0].headers["In"] == "26h"
+    assert (
+        seen[0].content
+        == b"demo run: no run since 2026-01-02 03:04 UTC. Its schedule may have stopped."
+    )

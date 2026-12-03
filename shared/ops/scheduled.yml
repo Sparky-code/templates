@@ -52,7 +52,7 @@ jobs:
       DATABASE_URL: file:./data/{{ project_name }}.db
 {%- endif %}
       NTFY_URL: {% raw %}${{ secrets.NTFY_URL }}{% endraw %}
-      NTFY_DEADMAN_AFTER: "26h" # alert when no run has happened for this long (needs NTFY_URL); keep it above the cron interval
+      NTFY_DEADMAN_AFTER: "26h" # dead man's switch: alert when no run has happened for this long (needs NTFY_URL); keep it above the cron interval
 {%- if state_backend == 'r2' %}
       R2_ENDPOINT: {% raw %}${{ secrets.R2_ENDPOINT }}{% endraw %}
       R2_ACCESS_KEY_ID: {% raw %}${{ secrets.R2_ACCESS_KEY_ID }}{% endraw %}
@@ -89,3 +89,9 @@ jobs:
       - name: Save state
         if: {% raw %}${{ !cancelled() && steps.restore.outcome == 'success' && !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}{% endraw %}
         run: ops/state.sh save "$DB"
+      - name: Re-arm the dead man's switch
+        # after every run, failed or not; a manual dry run only logs what it would schedule
+        if: {% raw %}${{ !cancelled() }}{% endraw %}
+        env:
+          DRY_RUN: {% raw %}${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}{% endraw %}
+        run: ops/heartbeat.sh {{ project_name }}

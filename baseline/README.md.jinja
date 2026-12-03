@@ -128,12 +128,14 @@ to register it again, or push a change to the workflow file.
 If `NTFY_URL` is set, a failed run sends a push notification.
 {%- endif %}
 
-Every run, failed or not, re-arms a dead man's switch: it schedules an ntfy
-alert `NTFY_DEADMAN_AFTER` ahead (26h by default) under a fixed sequence id,
-replacing the one the previous run scheduled. While runs keep coming, nothing
-is delivered; when the schedule stops firing, the alert arrives. It needs
-`NTFY_URL` and an ntfy server of version 2.16 or later (ntfy.sh is). Keep the
-delay above the schedule's interval, and at most 3 days on ntfy.sh.
+After every run, failed or not, `ops/heartbeat.sh` re-arms a dead man's switch
+{%- if schedule == 'actions' %} (the workflow's last step){% else %} (the plist runs it after the job){% endif %}:
+it schedules an ntfy alert, "{{ project_name }} missed its schedule",
+`NTFY_DEADMAN_AFTER` ahead (26h), replacing the one the previous run
+scheduled. While runs keep coming, nothing is delivered; when the schedule
+stops firing, the alert arrives. A manual dry run only logs what it would
+schedule. It needs `NTFY_URL` and an ntfy server of version 2.16 or later.
+Keep the delay above the schedule's interval, and at most 3 days on ntfy.sh.
 {%- endif %}
 
 ## Development

@@ -8,7 +8,7 @@ from typing import Annotated
 import typer
 
 from . import db
-from .job import JobContext, ntfy_heartbeat, ntfy_notifier, run_job
+from .job import JobContext, ntfy_notifier, run_job
 
 HELP = {{ (description or "Describe what this tool does.") | tojson }}
 
@@ -42,7 +42,6 @@ def run(
             dry_run=dry_run,
             max_items=max_items,
             notify=ntfy_notifier(),
-            heartbeat=ntfy_heartbeat("{{ project_name }}-run"),
             log=typer.echo,
         )
     finally:

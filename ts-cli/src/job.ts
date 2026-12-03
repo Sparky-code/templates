@@ -2,8 +2,6 @@
 //  - holds a lock file so two runs can't overlap,
 //  - records the run (start, end, outcome) in the database,
 //  - sends a push notification (ntfy) when a run fails,
-//  - re-arms a dead man's switch (ntfy) after every run, so a schedule that
-//    stops firing raises an alert instead of going quiet,
 //  - sets a non-zero exit code on failure.
 import { closeSync, openSync, readFileSync, rmSync, writeSync } from 'node:fs';
 import type { Db } from './db.ts';
@@ -21,8 +19,6 @@ export interface RunOptions {
   dryRun: boolean;
   max: number;
   notify?: (message: string) => Promise<void>;
-  /** Called after every run, failed or not, dry or not: tracks whether runs happen at all. */
-  heartbeat?: () => Promise<void>;
   log?: (message: string) => void;
 }
 
@@ -57,7 +53,7 @@ function isAlive(pid: number): boolean {
 export async function runJob(
   name: string,
   fn: (ctx: JobContext) => Promise<string | undefined>,
-  { db, lockPath, dryRun, max, notify, heartbeat, log = console.log }: RunOptions,
+  { db, lockPath, dryRun, max, notify, log = console.log }: RunOptions,
 ): Promise<boolean> {
   const release = acquireLock(lockPath);
   const run = await db.run.create({ data: { job: name, dryRun } });
@@ -79,7 +75,6 @@ export async function runJob(
     process.exitCode = 1;
     return false;
   } finally {
-    await heartbeat?.().catch(() => log("dead man's switch could not be re-armed"));
     release();
   }
 }
@@ -92,35 +87,5 @@ export function ntfyNotifier(
   if (!url) return undefined;
   return async (message) => {
     await fetchFn(url, { method: 'POST', body: message, headers: { Title: 'Job failed' } });
-  };
-}
-
-/**
- * Dead man's switch via ntfy scheduled messages (ntfy server 2.16 or later).
- * Each call schedules an alert `after` from now (NTFY_DEADMAN_AFTER, an ntfy
- * duration such as "26h"; ntfy.sh allows at most 3 days) under a fixed sequence
- * id, which replaces the alert the previous run scheduled. While runs keep
- * coming, no alert is ever delivered; when they stop, the last one is.
- * Off unless both NTFY_URL and NTFY_DEADMAN_AFTER are set.
- */
-export function ntfyHeartbeat(
-  sequenceId: string,
-  {
-    after = process.env.NTFY_DEADMAN_AFTER,
-    url = process.env.NTFY_URL,
-    fetchFn = fetch,
-    now = () => new Date(),
-  }: { after?: string; url?: string; fetchFn?: typeof fetch; now?: () => Date } = {},
-): (() => Promise<void>) | undefined {
-  if (!url || !after) return undefined;
-  const sid = sequenceId.replace(/[^A-Za-z0-9_-]/g, '-').slice(0, 64);
-  return async () => {
-    const last = `${now().toISOString().slice(0, 16).replace('T', ' ')} UTC`;
-    const res = await fetchFn(`${url.replace(/\/+$/, '')}/${sid}`, {
-      method: 'POST',
-      body: `${sequenceId}: no run since ${last}. Its schedule may have stopped.`,
-      headers: { In: after, Title: 'Job missed its schedule', Priority: 'high' },
-    });
-    if (!res.ok) throw new Error(`ntfy answered ${res.status}`);
   };
 }

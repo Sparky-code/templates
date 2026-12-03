@@ -96,10 +96,24 @@ def test_actions_schedule_replaces_launchd(render, shape: str) -> None:
     assert ("uv run cloud-job run" if shape == "python-cli" else "pnpm start run") in run
     save = next(s for s in steps if s.get("name") == "Save state")
     assert "steps.restore.outcome == 'success'" in save["if"]
+    heartbeat = steps[-1]
+    assert heartbeat["run"] == "ops/heartbeat.sh cloud-job"
+    assert heartbeat["if"] == "${{ !cancelled() }}"
+    assert "inputs.dry_run" in heartbeat["env"]["DRY_RUN"]
+    assert workflow["jobs"]["run"]["env"]["NTFY_DEADMAN_AFTER"] == "26h"
+    assert (project / "ops/heartbeat.sh").stat().st_mode & 0o111
+    assert (project / "ops/heartbeat.sh").read_text() == (
+        ROOT / "shared/ops/heartbeat.sh"
+    ).read_text()
+    assert "NTFY_DEADMAN_AFTER" not in (project / ".env.example").read_text()
     assert "state branch" in (project / "CLAUDE.md").read_text()
     assert "GitHub Actions" in (project / "README.md").read_text()
     launchd = render(shape, name="mac-job")
     assert (launchd / "ops/launchd").is_dir()
+    assert (launchd / "ops/heartbeat.sh").stat().st_mode & 0o111
+    plist = next((launchd / "ops/launchd").glob("*.plist")).read_text()
+    assert "; rc=$?; ops/heartbeat.sh mac-job; exit $rc</string>" in plist
+    assert "NTFY_DEADMAN_AFTER=26h" in (launchd / ".env.example").read_text()
     assert not (launchd / ".github/workflows/scheduled.yml").exists()
 
 
@@ -149,6 +163,7 @@ def test_shellcheck_clean() -> None:
         ROOT / "shared/fake-claude.sh",
         ROOT / "shared/ops/state.sh",
         ROOT / "shared/ops/state-r2.sh",
+        ROOT / "shared/ops/heartbeat.sh",
     ]
     subprocess.run(["shellcheck", *map(str, scripts)], check=True)
 

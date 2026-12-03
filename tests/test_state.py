@@ -64,6 +64,21 @@ def test_round_trip(clone: Path) -> None:
     assert rows == [("a",), ("b",)]
 
 
+def test_round_trip_keeps_user_version(clone: Path) -> None:
+    # user_version records the applied migrations; losing it re-runs them all
+    db = clone / "data/app.db"
+    db.parent.mkdir()
+    conn = sqlite3.connect(db)
+    conn.execute("CREATE TABLE seen (key TEXT PRIMARY KEY)")
+    conn.execute("PRAGMA user_version = 3")
+    conn.commit()
+    conn.close()
+    state(clone, "save", "data/app.db")
+    db.unlink()
+    state(clone, "restore", "data/app.db")
+    assert sqlite3.connect(db).execute("PRAGMA user_version").fetchone() == (3,)
+
+
 def test_save_without_a_database_fails(clone: Path) -> None:
     result = subprocess.run(
         ["bash", str(SCRIPT), "save", "data/missing.db"], cwd=clone, capture_output=True

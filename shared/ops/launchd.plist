@@ -3,7 +3,8 @@
 <!--
   Daily run of {{ project_name }}. ops/launchd/install.sh fills in __REPO__ and
   __HOME__ and loads it; edit StartCalendarInterval to change the schedule.
-  launchd runs a missed job when the Mac wakes.
+  launchd runs a missed job when the Mac wakes. After each run, ops/heartbeat.sh
+  re-arms the dead man's switch (NTFY_DEADMAN_AFTER in .env).
 -->
 <plist version="1.0">
 <dict>
@@ -15,7 +16,7 @@
   <array>
     <string>/bin/zsh</string>
     <string>-lc</string>
-    <string>{{ run_command }}</string>
+    <string>{{ run_command }}; rc=$?; ops/heartbeat.sh {{ project_name }}; exit $rc</string>
   </array>
   <key>StartCalendarInterval</key>
   <dict>

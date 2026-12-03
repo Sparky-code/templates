@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- Dead man's switch for scheduled jobs (python-cli, ts-cli): `ops/heartbeat.sh <name>` schedules an ntfy alert, "<name> missed its schedule", `NTFY_DEADMAN_AFTER` ahead under a fixed sequence id, replacing the previous run's; when the schedule stops firing, the last alert is delivered. The Actions workflow runs it as its last step after every run (`NTFY_DEADMAN_AFTER: "26h"`), and the launchd plist after the job (`.env.example` sets `26h`). A dry run only logs what it would schedule; it never fails the run. Needs `NTFY_URL` and ntfy server 2.16 or later.
+- README: an Actions setup is done only when a run started by the schedule has appeared, with the `gh api` check and the disable/enable fix for a schedule GitHub never registered.
+
 ### Changed
 
 - R2 `ops/state.sh restore`: when the object is missing, it now warns on stderr, naming the key and where it came from (argument, `R2_STATE_KEY`, or the default), instead of a quiet note on stdout. A missing or wrong `R2_STATE_KEY` in a local `.env` used to look like a normal first run.

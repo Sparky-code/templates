@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-03
+
 ### Added
 
 - Dead man's switch for scheduled jobs (python-cli, ts-cli): `ops/heartbeat.sh <name>` schedules an ntfy alert, "<name> missed its schedule", `NTFY_DEADMAN_AFTER` ahead under a fixed sequence id, replacing the previous run's; when the schedule stops firing, the last alert is delivered. The Actions workflow runs it as its last step after every run (`NTFY_DEADMAN_AFTER: "26h"`), and the launchd plist after the job (`.env.example` sets `26h`). A dry run only logs what it would schedule; it never fails the run. Needs `NTFY_URL` and ntfy server 2.16 or later.

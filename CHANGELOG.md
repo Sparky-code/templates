@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-18
+
 ### Fixed
 
 - git-branch `ops/state.sh save`: the SQL dump now ends with `PRAGMA user_version`, which `.dump` leaves out. Without it a restored database had user_version 0, so the numbered migrations ran again on every run. Projects on the git-branch backend should update; R2 state (a whole database file) was never affected.
